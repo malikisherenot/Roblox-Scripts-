@@ -1,4 +1,4 @@
--- Simple Shaders v2
+-- Simple Shaders v3
 -- F6: shaders on/off | F7: change preset | F8: fast day/night cycle
 -- Running the script again reloads it cleanly.
 
@@ -20,9 +20,9 @@ local CONFIG = {
 
 -- night = extra brightness after dark, so you can still see
 local PRESETS = {
-    { name = "Cinematic", bloom = 1.0, rays = 1.0, sat = 0.00, con = 0.00, haze = 1.0, dof = 1.0, night = 0.25 },
-    { name = "Vivid",     bloom = 1.2, rays = 1.3, sat = 0.15, con = 0.05, haze = 0.7, dof = 0.5, night = 0.35 },
-    { name = "Clear",     bloom = 0.6, rays = 0.7, sat = 0.05, con = -0.05, haze = 0.35, dof = 0.0, night = 0.60 },
+    { name = "Cinematic", bloom = 1.0, rays = 1.0, sat = 0.00, con = 0.00, haze = 1.0, dof = 1.0, night = 0.05 },
+    { name = "Vivid",     bloom = 1.2, rays = 1.3, sat = 0.15, con = 0.05, haze = 0.7, dof = 0.5, night = 0.15 },
+    { name = "Clear",     bloom = 0.6, rays = 0.7, sat = 0.05, con = -0.05, haze = 0.35, dof = 0.0, night = 0.35 },
 }
 local presetIndex = 1
 
@@ -33,41 +33,41 @@ local TIMES = {0, 4, 5, 6, 7, 8, 10, 12, 14, 16, 17, 18, 19, 20, 22, 24}
 
 local K = {
     { -- 00:00 Midnight
-        ambient = Color3.fromRGB(22, 26, 48),
-        outdoor = Color3.fromRGB(38, 48, 82),
-        exposure = -1.15,
-        envDiff = 0.15, envSpec = 0.05, shadowSoft = 0.55,
-        ccB = -0.18, ccC = 0.30, ccS = -0.38, ccT = Color3.fromRGB(55, 75, 165),
-        bI = 0.08, bS = 16, bT = 0.96,
+        ambient = Color3.fromRGB(70, 80, 120),
+        outdoor = Color3.fromRGB(105, 125, 180),
+        exposure = -0.25,
+        envDiff = 0.4, envSpec = 0.3, shadowSoft = 0.55,
+        ccB = 0.0, ccC = 0.12, ccS = -0.05, ccT = Color3.fromRGB(195, 210, 255),
+        bI = 0.45, bS = 22, bT = 0.88,
         rI = 0.00, rS = 0.50,
         dF = 0.20, dD = 10, dR = 6, dN = 0.14,
-        aD = 0.50, aO = -0.05, aC = Color3.fromRGB(16, 20, 52), aDe = Color3.fromRGB(28, 38, 82), aG = 0.00, aH = 3.2,
+        aD = 0.3, aO = -0.05, aC = Color3.fromRGB(70, 90, 150), aDe = Color3.fromRGB(50, 65, 120), aG = 0.15, aH = 1.3,
         fC = Color3.fromRGB(18, 22, 48), fS = 80, fE = 900,
-        sT = Color3.fromRGB(35, 45, 95), sB = Color3.fromRGB(20, 25, 60),
+        sT = Color3.fromRGB(150, 180, 255), sB = Color3.fromRGB(70, 85, 140),
     },
     { -- 04:00 Pre-dawn
-        ambient = Color3.fromRGB(28, 30, 55),
-        outdoor = Color3.fromRGB(45, 52, 88),
-        exposure = -1.00,
-        envDiff = 0.18, envSpec = 0.07, shadowSoft = 0.55,
-        ccB = -0.14, ccC = 0.28, ccS = -0.30, ccT = Color3.fromRGB(70, 85, 160),
-        bI = 0.15, bS = 17, bT = 0.94,
+        ambient = Color3.fromRGB(75, 80, 120),
+        outdoor = Color3.fromRGB(115, 125, 180),
+        exposure = -0.25,
+        envDiff = 0.4, envSpec = 0.3, shadowSoft = 0.55,
+        ccB = 0.0, ccC = 0.12, ccS = -0.05, ccT = Color3.fromRGB(195, 210, 255),
+        bI = 0.45, bS = 22, bT = 0.88,
         rI = 0.01, rS = 0.55,
         dF = 0.18, dD = 11, dR = 7, dN = 0.13,
-        aD = 0.48, aO = -0.02, aC = Color3.fromRGB(30, 35, 70), aDe = Color3.fromRGB(50, 55, 95), aG = 0.02, aH = 3.0,
+        aD = 0.3, aO = -0.02, aC = Color3.fromRGB(70, 90, 150), aDe = Color3.fromRGB(50, 65, 120), aG = 0.15, aH = 1.3,
         fC = Color3.fromRGB(28, 32, 62), fS = 90, fE = 950,
-        sT = Color3.fromRGB(50, 60, 110), sB = Color3.fromRGB(30, 35, 70),
+        sT = Color3.fromRGB(150, 180, 255), sB = Color3.fromRGB(70, 85, 140),
     },
     { -- 05:00 Dawn start
-        ambient = Color3.fromRGB(45, 40, 65),
-        outdoor = Color3.fromRGB(75, 70, 100),
-        exposure = -0.80,
+        ambient = Color3.fromRGB(85, 75, 105),
+        outdoor = Color3.fromRGB(135, 120, 160),
+        exposure = -0.25,
         envDiff = 0.25, envSpec = 0.10, shadowSoft = 0.50,
-        ccB = -0.08, ccC = 0.25, ccS = -0.15, ccT = Color3.fromRGB(140, 120, 170),
+        ccB = 0.0, ccC = 0.14, ccS = 0.02, ccT = Color3.fromRGB(140, 120, 170),
         bI = 0.30, bS = 19, bT = 0.92,
         rI = 0.05, rS = 0.65,
         dF = 0.15, dD = 13, dR = 8, dN = 0.10,
-        aD = 0.44, aO = 0.02, aC = Color3.fromRGB(80, 65, 110), aDe = Color3.fromRGB(100, 80, 120), aG = 0.10, aH = 2.6,
+        aD = 0.32, aO = 0.02, aC = Color3.fromRGB(80, 65, 110), aDe = Color3.fromRGB(100, 80, 120), aG = 0.10, aH = 1.6,
         fC = Color3.fromRGB(60, 55, 90), fS = 100, fE = 1000,
         sT = Color3.fromRGB(110, 90, 140), sB = Color3.fromRGB(60, 50, 90),
     },
@@ -189,67 +189,69 @@ local K = {
         sT = Color3.fromRGB(255, 165, 120), sB = Color3.fromRGB(200, 110, 90),
     },
     { -- 19:00 Dusk
-        ambient = Color3.fromRGB(90, 60, 75),
-        outdoor = Color3.fromRGB(130, 80, 95),
-        exposure = -0.65,
+        ambient = Color3.fromRGB(115, 80, 100),
+        outdoor = Color3.fromRGB(175, 115, 135),
+        exposure = -0.25,
         envDiff = 0.30, envSpec = 0.12, shadowSoft = 0.50,
-        ccB = -0.08, ccC = 0.24, ccS = -0.08, ccT = Color3.fromRGB(190, 130, 170),
+        ccB = 0.0, ccC = 0.16, ccS = 0.08, ccT = Color3.fromRGB(190, 130, 170),
         bI = 0.42, bS = 21, bT = 0.90,
         rI = 0.12, rS = 0.85,
         dF = 0.13, dD = 12, dR = 8, dN = 0.10,
-        aD = 0.40, aO = 0.08, aC = Color3.fromRGB(150, 90, 130), aDe = Color3.fromRGB(175, 105, 145), aG = 0.20, aH = 2.2,
+        aD = 0.33, aO = 0.08, aC = Color3.fromRGB(150, 90, 130), aDe = Color3.fromRGB(175, 105, 145), aG = 0.20, aH = 1.7,
         fC = Color3.fromRGB(140, 90, 120), fS = 100, fE = 1200,
         sT = Color3.fromRGB(190, 120, 155), sB = Color3.fromRGB(110, 75, 100),
     },
     { -- 20:00 Night falls
-        ambient = Color3.fromRGB(55, 55, 85),
-        outdoor = Color3.fromRGB(85, 85, 125),
-        exposure = -0.90,
-        envDiff = 0.22, envSpec = 0.08, shadowSoft = 0.52,
-        ccB = -0.13, ccC = 0.27, ccS = -0.22, ccT = Color3.fromRGB(90, 110, 170),
-        bI = 0.22, bS = 18, bT = 0.94,
+        ambient = Color3.fromRGB(80, 80, 120),
+        outdoor = Color3.fromRGB(125, 130, 185),
+        exposure = -0.25,
+        envDiff = 0.4, envSpec = 0.08, shadowSoft = 0.52,
+        ccB = 0.0, ccC = 0.13, ccS = 0.0, ccT = Color3.fromRGB(175, 185, 250),
+        bI = 0.4, bS = 18, bT = 0.94,
         rI = 0.03, rS = 0.60,
         dF = 0.16, dD = 11, dR = 7, dN = 0.12,
-        aD = 0.45, aO = 0.02, aC = Color3.fromRGB(50, 55, 100), aDe = Color3.fromRGB(65, 75, 120), aG = 0.05, aH = 2.7,
+        aD = 0.31, aO = 0.02, aC = Color3.fromRGB(50, 55, 100), aDe = Color3.fromRGB(65, 75, 120), aG = 0.05, aH = 1.5,
         fC = Color3.fromRGB(55, 60, 95), fS = 90, fE = 1000,
         sT = Color3.fromRGB(90, 100, 155), sB = Color3.fromRGB(50, 55, 90),
     },
     { -- 22:00 Late night
-        ambient = Color3.fromRGB(28, 32, 55),
-        outdoor = Color3.fromRGB(45, 55, 90),
-        exposure = -1.08,
-        envDiff = 0.17, envSpec = 0.06, shadowSoft = 0.54,
-        ccB = -0.17, ccC = 0.29, ccS = -0.35, ccT = Color3.fromRGB(60, 80, 165),
-        bI = 0.12, bS = 16, bT = 0.95,
+        ambient = Color3.fromRGB(70, 80, 120),
+        outdoor = Color3.fromRGB(105, 125, 180),
+        exposure = -0.25,
+        envDiff = 0.4, envSpec = 0.3, shadowSoft = 0.54,
+        ccB = 0.0, ccC = 0.12, ccS = -0.05, ccT = Color3.fromRGB(195, 210, 255),
+        bI = 0.45, bS = 22, bT = 0.88,
         rI = 0.01, rS = 0.52,
         dF = 0.18, dD = 10, dR = 6, dN = 0.13,
-        aD = 0.48, aO = -0.03, aC = Color3.fromRGB(25, 30, 65), aDe = Color3.fromRGB(40, 50, 90), aG = 0.01, aH = 3.0,
+        aD = 0.3, aO = -0.03, aC = Color3.fromRGB(70, 90, 150), aDe = Color3.fromRGB(50, 65, 120), aG = 0.15, aH = 1.3,
         fC = Color3.fromRGB(28, 32, 60), fS = 85, fE = 950,
-        sT = Color3.fromRGB(45, 55, 105), sB = Color3.fromRGB(25, 30, 65),
+        sT = Color3.fromRGB(150, 180, 255), sB = Color3.fromRGB(70, 85, 140),
     },
     { -- 24:00 Midnight
-        ambient = Color3.fromRGB(22, 26, 48),
-        outdoor = Color3.fromRGB(38, 48, 82),
-        exposure = -1.15,
-        envDiff = 0.15, envSpec = 0.05, shadowSoft = 0.55,
-        ccB = -0.18, ccC = 0.30, ccS = -0.38, ccT = Color3.fromRGB(55, 75, 165),
-        bI = 0.08, bS = 16, bT = 0.96,
+        ambient = Color3.fromRGB(70, 80, 120),
+        outdoor = Color3.fromRGB(105, 125, 180),
+        exposure = -0.25,
+        envDiff = 0.4, envSpec = 0.3, shadowSoft = 0.55,
+        ccB = 0.0, ccC = 0.12, ccS = -0.05, ccT = Color3.fromRGB(195, 210, 255),
+        bI = 0.45, bS = 22, bT = 0.88,
         rI = 0.00, rS = 0.50,
         dF = 0.20, dD = 10, dR = 6, dN = 0.14,
-        aD = 0.50, aO = -0.05, aC = Color3.fromRGB(16, 20, 52), aDe = Color3.fromRGB(28, 38, 82), aG = 0.00, aH = 3.2,
+        aD = 0.3, aO = -0.05, aC = Color3.fromRGB(70, 90, 150), aDe = Color3.fromRGB(50, 65, 120), aG = 0.15, aH = 1.3,
         fC = Color3.fromRGB(18, 22, 48), fS = 80, fE = 900,
-        sT = Color3.fromRGB(35, 45, 95), sB = Color3.fromRGB(20, 25, 60),
+        sT = Color3.fromRGB(150, 180, 255), sB = Color3.fromRGB(70, 85, 140),
     },
 }
 
 local LIGHTING_PROPS = {
     "Ambient", "OutdoorAmbient", "ExposureCompensation", "EnvironmentDiffuseScale",
     "EnvironmentSpecularScale", "ShadowSoftness", "ColorShift_Top", "ColorShift_Bottom",
-    "GlobalShadows",
+    "GlobalShadows", "Brightness",
 }
 local ATMO_PROPS = { "Density", "Offset", "Color", "Decay", "Glare", "Haze" }
 
 local enabled, cycling = false, false
+local sky, createdSky, savedSun, savedMoon
+local lastClock, lastPreset
 local cc, bloom, rays, dof, atmo, createdAtmo
 local savedLighting, savedAtmo, disabled = {}, {}, {}
 
@@ -272,6 +274,10 @@ local function muteOtherEffects()
     end
 end
 
+local function set(obj, prop, value)
+    if obj[prop] ~= value then obj[prop] = value end
+end
+
 local function findSegment(ct)
     for i = 1, #TIMES - 1 do
         if ct >= TIMES[i] and ct < TIMES[i + 1] then
@@ -281,8 +287,12 @@ local function findSegment(ct)
     return 1, 2
 end
 
-local function apply()
-    local ct = Lighting.ClockTime % 24
+local function apply(force)
+    local clock = Lighting.ClockTime
+    if not force and clock == lastClock and presetIndex == lastPreset then return end
+    lastClock, lastPreset = clock, presetIndex
+
+    local ct = clock % 24
     local i1, i2 = findSegment(ct)
     local t = (ct - TIMES[i1]) / (TIMES[i2] - TIMES[i1])
     local k1, k2 = K[i1], K[i2]
@@ -290,47 +300,56 @@ local function apply()
     local function n(key) return lerp(k1[key], k2[key], t) end
     local function c(key) return lerpC(k1[key], k2[key], t) end
 
-    -- 0 during the day, 1 deep in the night
-    local exposure = n("exposure")
-    local darkness = math.clamp(-exposure / 1.15, 0, 1)
+    -- sun height: 1 = overhead, 0 = horizon, below 0 = night
+    local height = Lighting:GetSunDirection().Y
+    local golden = math.clamp(1 - math.abs(height) / 0.4, 0, 1)
+    local darkness = math.clamp(-height / 0.25, 0, 1)
 
-    Lighting.Ambient = c("ambient")
-    Lighting.OutdoorAmbient = c("outdoor")
-    Lighting.ExposureCompensation = exposure + p.night * darkness
-    Lighting.EnvironmentDiffuseScale = n("envDiff")
-    Lighting.EnvironmentSpecularScale = n("envSpec")
-    Lighting.ShadowSoftness = n("shadowSoft")
-    Lighting.ColorShift_Top = c("sT")
-    Lighting.ColorShift_Bottom = c("sB")
+    set(Lighting, "Ambient", c("ambient"))
+    set(Lighting, "OutdoorAmbient", c("outdoor"))
+    set(Lighting, "ExposureCompensation", n("exposure") + p.night * darkness)
+    set(Lighting, "EnvironmentDiffuseScale", n("envDiff"))
+    set(Lighting, "EnvironmentSpecularScale", n("envSpec"))
+    set(Lighting, "ShadowSoftness", n("shadowSoft"))
+    set(Lighting, "ColorShift_Top", c("sT"))
+    set(Lighting, "ColorShift_Bottom", c("sB"))
 
-    cc.Brightness = n("ccB") * 0.5
-    cc.Contrast = n("ccC") + p.con
-    cc.Saturation = n("ccS") + p.sat
-    cc.TintColor = c("ccT")
+    set(cc, "Brightness", n("ccB") * 0.5)
+    set(cc, "Contrast", n("ccC") + p.con)
+    set(cc, "Saturation", n("ccS") + p.sat)
+    set(cc, "TintColor", c("ccT"))
 
-    bloom.Intensity = n("bI") * p.bloom
-    bloom.Size = n("bS")
-    bloom.Threshold = n("bT")
+    set(bloom, "Intensity", (n("bI") + 0.2 * golden) * p.bloom)
+    set(bloom, "Size", n("bS"))
+    set(bloom, "Threshold", n("bT"))
 
-    rays.Intensity = n("rI") * p.rays
-    rays.Spread = n("rS")
+    set(rays, "Intensity", (n("rI") + 0.08 * golden) * (1 - darkness) * p.rays)
+    set(rays, "Spread", n("rS"))
 
-    atmo.Density = n("aD") * math.min(p.haze, 1)
-    atmo.Offset = n("aO")
-    atmo.Color = c("aC")
-    atmo.Decay = c("aDe")
-    atmo.Glare = n("aG")
-    atmo.Haze = n("aH") * p.haze
+    set(atmo, "Density", n("aD") * math.min(p.haze, 1))
+    set(atmo, "Offset", n("aO"))
+    set(atmo, "Color", c("aC"))
+    set(atmo, "Decay", c("aDe"))
+    set(atmo, "Glare", n("aG"))
+    set(atmo, "Haze", n("aH") * p.haze)
 
-    -- focus follows your camera zoom, so your character stays sharp
+    -- stronger sunlight by day, soft moonlight by night
+    set(Lighting, "Brightness", lerp(2.6 + 0.4 * golden, 2.2, darkness))
+    -- big glowing sun near the horizon, large moon at night
+    set(sky, "SunAngularSize", 12 + 9 * golden)
+    set(sky, "MoonAngularSize", 15)
+end
+
+local function updateFocus()
+    local p = PRESETS[presetIndex]
     local cam = workspace.CurrentCamera
-    dof.Enabled = CONFIG.DepthOfField and p.dof > 0
+    set(dof, "Enabled", CONFIG.DepthOfField and p.dof > 0)
     if cam then
-        dof.FocusDistance = (cam.CFrame.Position - cam.Focus.Position).Magnitude
+        set(dof, "FocusDistance", (cam.CFrame.Position - cam.Focus.Position).Magnitude)
     end
-    dof.InFocusRadius = 30 + n("dR") * 2
-    dof.FarIntensity = n("dF") * p.dof
-    dof.NearIntensity = 0
+    set(dof, "InFocusRadius", 60)
+    set(dof, "FarIntensity", 0.07 * p.dof)
+    set(dof, "NearIntensity", 0)
 end
 
 local function enable()
@@ -351,9 +370,18 @@ local function enable()
         for _, name in ipairs(ATMO_PROPS) do savedAtmo[name] = atmo[name] end
     end
 
+    sky = Lighting:FindFirstChildOfClass("Sky")
+    createdSky = sky == nil
+    if createdSky then
+        sky = make("Sky")
+    else
+        savedSun, savedMoon = sky.SunAngularSize, sky.MoonAngularSize
+    end
+
     Lighting.GlobalShadows = true
     muteOtherEffects()
-    apply()
+    apply(true)
+    updateFocus()
 end
 
 local function disable()
@@ -364,6 +392,11 @@ local function disable()
         atmo:Destroy()
     else
         for name, value in pairs(savedAtmo) do atmo[name] = value end
+    end
+    if createdSky then
+        sky:Destroy()
+    else
+        sky.SunAngularSize, sky.MoonAngularSize = savedSun, savedMoon
     end
     for name, value in pairs(savedLighting) do Lighting[name] = value end
     for e in pairs(disabled) do
@@ -406,10 +439,12 @@ table.insert(connections, RunService.Heartbeat:Connect(function(dt)
     if muteAcc >= 1 then
         muteAcc = 0
         muteOtherEffects()
+        apply(true) -- undo any changes the game made
     end
     if acc >= CONFIG.UpdateInterval then
         acc = 0
         apply()
+        updateFocus()
     end
 end))
 
