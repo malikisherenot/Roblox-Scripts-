@@ -1,47 +1,33 @@
+-- Simple Shaders v2
+-- F6: shaders on/off | F7: change preset | F8: fast day/night cycle
+-- Running the script again reloads it cleanly.
+
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 if not getgenv then
     warn("[AdvShaders] Executor required.")
     return
 end
-if getgenv().AdvShadersActive then return end
-getgenv().AdvShadersActive = true
+if getgenv().AdvShadersStop then getgenv().AdvShadersStop() end
 
-local UPDATE_INTERVAL = 1 / 30
-local ALPHA_EPSILON = 0.0005
+local CONFIG = {
+    UpdateInterval = 1 / 30,
+    DepthOfField = true,  -- false = no background blur
+    CycleSpeed = 0.5,     -- in-game hours per real second (F8)
+}
+
+-- night = extra brightness after dark, so you can still see
+local PRESETS = {
+    { name = "Cinematic", bloom = 1.0, rays = 1.0, sat = 0.00, con = 0.00, haze = 1.0, dof = 1.0, night = 0.25 },
+    { name = "Vivid",     bloom = 1.2, rays = 1.3, sat = 0.15, con = 0.05, haze = 0.7, dof = 0.5, night = 0.35 },
+    { name = "Clear",     bloom = 0.6, rays = 0.7, sat = 0.05, con = -0.05, haze = 0.35, dof = 0.0, night = 0.60 },
+}
+local presetIndex = 1
 
 local function lerp(a, b, t) return a + (b - a) * t end
-local function lerpC(a, b, t)
-    return Color3.new(
-        a.R + (b.R - a.R) * t,
-        a.G + (b.G - a.G) * t,
-        a.B + (b.B - a.B) * t
-    )
-end
-
-local function ensure(cls, name)
-    local e = Lighting:FindFirstChild(name)
-    if e and e:IsA(cls) then return e end
-    e = Instance.new(cls)
-    e.Name = name
-    e.Parent = Lighting
-    return e
-end
-
-local cc = ensure("ColorCorrectionEffect", "AdvShaders_CC")
-local bloom = ensure("BloomEffect", "AdvShaders_Bloom")
-local rays = ensure("SunRaysEffect", "AdvShaders_SunRays")
-local dof = ensure("DepthOfFieldEffect", "AdvShaders_DOF")
-
-local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
-if not atmo then
-    atmo = Instance.new("Atmosphere")
-    atmo.Name = "AdvShaders_Atmo"
-    atmo.Parent = Lighting
-end
-
-Lighting.GlobalShadows = true
+local function lerpC(a, b, t) return a:Lerp(b, t) end
 
 local TIMES = {0, 4, 5, 6, 7, 8, 10, 12, 14, 16, 17, 18, 19, 20, 22, 24}
 
@@ -256,49 +242,35 @@ local K = {
     },
 }
 
-local function applyBlend(k1, k2, t)
-    Lighting.Ambient = lerpC(k1.ambient, k2.ambient, t)
-    Lighting.OutdoorAmbient = lerpC(k1.outdoor, k2.outdoor, t)
-    Lighting.ExposureCompensation = lerp(k1.exposure, k2.exposure, t)
-    Lighting.EnvironmentDiffuseScale = lerp(k1.envDiff, k2.envDiff, t)
-    Lighting.EnvironmentSpecularScale = lerp(k1.envSpec, k2.envSpec, t)
-    Lighting.ShadowSoftness = lerp(k1.shadowSoft, k2.shadowSoft, t)
+local LIGHTING_PROPS = {
+    "Ambient", "OutdoorAmbient", "ExposureCompensation", "EnvironmentDiffuseScale",
+    "EnvironmentSpecularScale", "ShadowSoftness", "ColorShift_Top", "ColorShift_Bottom",
+    "GlobalShadows",
+}
+local ATMO_PROPS = { "Density", "Offset", "Color", "Decay", "Glare", "Haze" }
 
-    cc.Brightness = lerp(k1.ccB, k2.ccB, t)
-    cc.Contrast = lerp(k1.ccC, k2.ccC, t)
-    cc.Saturation = lerp(k1.ccS, k2.ccS, t)
-    cc.TintColor = lerpC(k1.ccT, k2.ccT, t)
+local enabled, cycling = false, false
+local cc, bloom, rays, dof, atmo, createdAtmo
+local savedLighting, savedAtmo, disabled = {}, {}, {}
 
-    bloom.Intensity = lerp(k1.bI, k2.bI, t)
-    bloom.Size = lerp(k1.bS, k2.bS, t)
-    bloom.Threshold = lerp(k1.bT, k2.bT, t)
-
-    rays.Intensity = lerp(k1.rI, k2.rI, t)
-    rays.Spread = lerp(k1.rS, k2.rS, t)
-
-    dof.FarIntensity = lerp(k1.dF, k2.dF, t)
-    dof.FocusDistance = lerp(k1.dD, k2.dD, t)
-    dof.InFocusRadius = lerp(k1.dR, k2.dR, t)
-    dof.NearIntensity = lerp(k1.dN, k2.dN, t)
-
-    atmo.Density = lerp(k1.aD, k2.aD, t)
-    atmo.Offset = lerp(k1.aO, k2.aO, t)
-    atmo.Color = lerpC(k1.aC, k2.aC, t)
-    atmo.Decay = lerpC(k1.aDe, k2.aDe, t)
-    atmo.Glare = lerp(k1.aG, k2.aG, t)
-    atmo.Haze = lerp(k1.aH, k2.aH, t)
-
-    Lighting.FogColor = lerpC(k1.fC, k2.fC, t)
-    Lighting.FogStart = lerp(k1.fS, k2.fS, t)
-    Lighting.FogEnd = lerp(k1.fE, k2.fE, t)
-
-    Lighting.ColorShift_Top = lerpC(k1.sT, k2.sT, t)
-    Lighting.ColorShift_Bottom = lerpC(k1.sB, k2.sB, t)
+local function make(cls)
+    local e = Instance.new(cls)
+    e.Name = "AdvShaders_" .. cls
+    e.Parent = Lighting
+    return e
 end
 
-local lastClock = -1
-local lastSegment = -1
-local lastAlpha = -1
+-- the game's own effects would stack with ours and wash out the picture
+local function muteOtherEffects()
+    for _, e in ipairs(Lighting:GetChildren()) do
+        if e:IsA("PostEffect") and e ~= cc and e ~= bloom and e ~= rays and e ~= dof
+            and not e:IsA("BlurEffect") -- menus use blur
+            and e.Enabled then
+            disabled[e] = true
+            e.Enabled = false
+        end
+    end
+end
 
 local function findSegment(ct)
     for i = 1, #TIMES - 1 do
@@ -309,32 +281,143 @@ local function findSegment(ct)
     return 1, 2
 end
 
-local function update()
+local function apply()
     local ct = Lighting.ClockTime % 24
-    if ct < 0 then ct = ct + 24 end
-
-    if ct == lastClock then return end
-
     local i1, i2 = findSegment(ct)
-    local alpha = (ct - TIMES[i1]) / (TIMES[i2] - TIMES[i1])
+    local t = (ct - TIMES[i1]) / (TIMES[i2] - TIMES[i1])
+    local k1, k2 = K[i1], K[i2]
+    local p = PRESETS[presetIndex]
+    local function n(key) return lerp(k1[key], k2[key], t) end
+    local function c(key) return lerpC(k1[key], k2[key], t) end
 
-    if i1 == lastSegment and math.abs(alpha - lastAlpha) < ALPHA_EPSILON then
-        return
+    -- 0 during the day, 1 deep in the night
+    local exposure = n("exposure")
+    local darkness = math.clamp(-exposure / 1.15, 0, 1)
+
+    Lighting.Ambient = c("ambient")
+    Lighting.OutdoorAmbient = c("outdoor")
+    Lighting.ExposureCompensation = exposure + p.night * darkness
+    Lighting.EnvironmentDiffuseScale = n("envDiff")
+    Lighting.EnvironmentSpecularScale = n("envSpec")
+    Lighting.ShadowSoftness = n("shadowSoft")
+    Lighting.ColorShift_Top = c("sT")
+    Lighting.ColorShift_Bottom = c("sB")
+
+    cc.Brightness = n("ccB") * 0.5
+    cc.Contrast = n("ccC") + p.con
+    cc.Saturation = n("ccS") + p.sat
+    cc.TintColor = c("ccT")
+
+    bloom.Intensity = n("bI") * p.bloom
+    bloom.Size = n("bS")
+    bloom.Threshold = n("bT")
+
+    rays.Intensity = n("rI") * p.rays
+    rays.Spread = n("rS")
+
+    atmo.Density = n("aD") * math.min(p.haze, 1)
+    atmo.Offset = n("aO")
+    atmo.Color = c("aC")
+    atmo.Decay = c("aDe")
+    atmo.Glare = n("aG")
+    atmo.Haze = n("aH") * p.haze
+
+    -- focus follows your camera zoom, so your character stays sharp
+    local cam = workspace.CurrentCamera
+    dof.Enabled = CONFIG.DepthOfField and p.dof > 0
+    if cam then
+        dof.FocusDistance = (cam.CFrame.Position - cam.Focus.Position).Magnitude
     end
-
-    lastClock = ct
-    lastSegment = i1
-    lastAlpha = alpha
-
-    applyBlend(K[i1], K[i2], alpha)
+    dof.InFocusRadius = 30 + n("dR") * 2
+    dof.FarIntensity = n("dF") * p.dof
+    dof.NearIntensity = 0
 end
 
-update()
+local function enable()
+    if enabled then return end
+    enabled = true
+    for _, name in ipairs(LIGHTING_PROPS) do savedLighting[name] = Lighting[name] end
 
-local acc = 0
-RunService.Heartbeat:Connect(function(dt)
-    acc = acc + dt
-    if acc < UPDATE_INTERVAL then return end
-    acc = 0
-    update()
-end)
+    cc = make("ColorCorrectionEffect")
+    bloom = make("BloomEffect")
+    rays = make("SunRaysEffect")
+    dof = make("DepthOfFieldEffect")
+
+    atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+    createdAtmo = atmo == nil
+    if createdAtmo then
+        atmo = make("Atmosphere")
+    else
+        for _, name in ipairs(ATMO_PROPS) do savedAtmo[name] = atmo[name] end
+    end
+
+    Lighting.GlobalShadows = true
+    muteOtherEffects()
+    apply()
+end
+
+local function disable()
+    if not enabled then return end
+    enabled = false
+    for _, e in ipairs({ cc, bloom, rays, dof }) do e:Destroy() end
+    if createdAtmo then
+        atmo:Destroy()
+    else
+        for name, value in pairs(savedAtmo) do atmo[name] = value end
+    end
+    for name, value in pairs(savedLighting) do Lighting[name] = value end
+    for e in pairs(disabled) do
+        if e.Parent then e.Enabled = true end
+    end
+    table.clear(disabled)
+end
+
+local function notify(text)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification",
+            { Title = "Shaders", Text = text, Duration = 2 })
+    end)
+end
+
+local connections = {}
+
+table.insert(connections, UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.F6 then
+        if enabled then disable() else enable() end
+        notify(enabled and "On" or "Off")
+    elseif input.KeyCode == Enum.KeyCode.F7 then
+        presetIndex = presetIndex % #PRESETS + 1
+        notify(PRESETS[presetIndex].name)
+    elseif input.KeyCode == Enum.KeyCode.F8 then
+        cycling = not cycling
+        notify(cycling and "Day/night cycle on" or "Day/night cycle off")
+    end
+end))
+
+local acc, muteAcc = 0, 0
+table.insert(connections, RunService.Heartbeat:Connect(function(dt)
+    if cycling then
+        Lighting.ClockTime = (Lighting.ClockTime + dt * CONFIG.CycleSpeed) % 24
+    end
+    if not enabled then return end
+    acc += dt
+    muteAcc += dt
+    if muteAcc >= 1 then
+        muteAcc = 0
+        muteOtherEffects()
+    end
+    if acc >= CONFIG.UpdateInterval then
+        acc = 0
+        apply()
+    end
+end))
+
+getgenv().AdvShadersStop = function()
+    for _, conn in ipairs(connections) do conn:Disconnect() end
+    disable()
+    getgenv().AdvShadersStop = nil
+end
+
+enable()
+notify("Loaded: F6 toggle, F7 preset, F8 cycle")
