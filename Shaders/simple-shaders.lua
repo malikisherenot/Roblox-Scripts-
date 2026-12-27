@@ -1,4 +1,4 @@
--- Simple Shaders v4
+-- Simple Shaders v5
 -- F6: shaders on/off | F7: change preset | F8: fast day/night cycle
 -- Running the script again reloads it cleanly.
 
@@ -13,7 +13,6 @@ end
 if getgenv().AdvShadersStop then getgenv().AdvShadersStop() end
 
 local CONFIG = {
-    UpdateInterval = 1 / 30,
     DepthOfField = true,  -- false = no background blur
     CycleSpeed = 0.5,     -- in-game hours per real second (F8)
 }
@@ -287,6 +286,37 @@ local function findSegment(ct)
     return 1, 2
 end
 
+local stashed = {} -- the game's atmospheres, put back when shaders are off
+
+local function alive(e) return e and e.Parent == Lighting end
+
+-- recreate anything the game removed, and remove anything that competes
+local function guard()
+    if not alive(cc) then cc = make("ColorCorrectionEffect") end
+    if not alive(bloom) then bloom = make("BloomEffect") end
+    if not alive(rays) then rays = make("SunRaysEffect") end
+    if not alive(dof) then dof = make("DepthOfFieldEffect") end
+    if not alive(atmo) then atmo = make("Atmosphere") end
+    for _, e in ipairs(Lighting:GetChildren()) do
+        if e:IsA("Atmosphere") and e ~= atmo then
+            stashed[e] = true
+            e.Parent = nil
+        end
+    end
+    if not alive(sky) then
+        sky = Lighting:FindFirstChildOfClass("Sky")
+        createdSky = sky == nil
+        if createdSky then
+            sky = make("Sky")
+        else
+            savedSun, savedMoon = sky.SunAngularSize, sky.MoonAngularSize
+        end
+    end
+    for _, e in ipairs({ cc, bloom, rays }) do set(e, "Enabled", true) end
+    set(Lighting, "GlobalShadows", true)
+    muteOtherEffects()
+end
+
 local function apply(force)
     local clock = Lighting.ClockTime
     if not force and clock == lastClock and presetIndex == lastPreset then return end
@@ -357,29 +387,7 @@ local function enable()
     enabled = true
     for _, name in ipairs(LIGHTING_PROPS) do savedLighting[name] = Lighting[name] end
 
-    cc = make("ColorCorrectionEffect")
-    bloom = make("BloomEffect")
-    rays = make("SunRaysEffect")
-    dof = make("DepthOfFieldEffect")
-
-    atmo = Lighting:FindFirstChildOfClass("Atmosphere")
-    createdAtmo = atmo == nil
-    if createdAtmo then
-        atmo = make("Atmosphere")
-    else
-        for _, name in ipairs(ATMO_PROPS) do savedAtmo[name] = atmo[name] end
-    end
-
-    sky = Lighting:FindFirstChildOfClass("Sky")
-    createdSky = sky == nil
-    if createdSky then
-        sky = make("Sky")
-    else
-        savedSun, savedMoon = sky.SunAngularSize, sky.MoonAngularSize
-    end
-
-    Lighting.GlobalShadows = true
-    muteOtherEffects()
+    guard()
     apply(true)
     updateFocus()
 end
@@ -387,22 +395,22 @@ end
 local function disable()
     if not enabled then return end
     enabled = false
-    for _, e in ipairs({ cc, bloom, rays, dof }) do e:Destroy() end
-    if createdAtmo then
-        atmo:Destroy()
-    else
-        for name, value in pairs(savedAtmo) do atmo[name] = value end
+    for _, e in ipairs({ cc, bloom, rays, dof, atmo }) do e:Destroy() end
+    for e in pairs(stashed) do
+        pcall(function() e.Parent = Lighting end)
     end
     if createdSky then
         sky:Destroy()
     else
         sky.SunAngularSize, sky.MoonAngularSize = savedSun, savedMoon
     end
+    sky = nil
     for name, value in pairs(savedLighting) do Lighting[name] = value end
     for e in pairs(disabled) do
         if e.Parent then e.Enabled = true end
     end
     table.clear(disabled)
+    table.clear(stashed)
 end
 
 local function notify(text)
@@ -428,27 +436,19 @@ table.insert(connections, UserInputService.InputBegan:Connect(function(input, pr
     end
 end))
 
-local acc, muteAcc = 0, 0
-table.insert(connections, RunService.Heartbeat:Connect(function(dt)
+-- runs last before each frame is drawn, so our lighting wins
+RunService:BindToRenderStep("AdvShaders", Enum.RenderPriority.Last.Value + 1, function(dt)
     if cycling then
         Lighting.ClockTime = (Lighting.ClockTime + dt * CONFIG.CycleSpeed) % 24
     end
     if not enabled then return end
-    acc += dt
-    muteAcc += dt
-    if muteAcc >= 1 then
-        muteAcc = 0
-        muteOtherEffects()
-        apply(true) -- undo any changes the game made
-    end
-    if acc >= CONFIG.UpdateInterval then
-        acc = 0
-        apply()
-        updateFocus()
-    end
-end))
+    guard()
+    apply(true) -- set() only writes values that differ
+    updateFocus()
+end)
 
 getgenv().AdvShadersStop = function()
+    RunService:UnbindFromRenderStep("AdvShaders")
     for _, conn in ipairs(connections) do conn:Disconnect() end
     disable()
     getgenv().AdvShadersStop = nil
