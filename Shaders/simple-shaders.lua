@@ -1,9 +1,10 @@
--- Simple Shaders v5
+-- Simple Shaders v6
 -- F6: shaders on/off | F7: change preset | F8: fast day/night cycle
 -- Running the script again reloads it cleanly.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 if not getgenv then
@@ -13,6 +14,7 @@ end
 if getgenv().AdvShadersStop then getgenv().AdvShadersStop() end
 
 local CONFIG = {
+    PlayerLight = true,   -- soft lights on your character
     DepthOfField = true,  -- false = no background blur
     CycleSpeed = 0.5,     -- in-game hours per real second (F8)
 }
@@ -382,6 +384,82 @@ local function updateFocus()
     set(dof, "NearIntensity", 0)
 end
 
+local fill, rim          -- attachments holding the character lights
+local shadowParts = {}   -- parts whose shadows we switched on
+local shadowTimer = 0
+
+local function makeLight(root, name, range)
+    local a = Instance.new("Attachment")
+    a.Name = name
+    local light = Instance.new("PointLight")
+    light.Range = range
+    light.Shadows = false -- keeps the sun/moon shadow clean
+    light.Parent = a
+    a.Parent = root
+    return a
+end
+
+local function removeLights()
+    if fill then fill:Destroy() end
+    if rim then rim:Destroy() end
+    fill, rim = nil, nil
+end
+
+local function fixShadows()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Character then
+            for _, part in ipairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") and part.Transparency < 1 and not part.CastShadow then
+                    shadowParts[part] = true
+                    part.CastShadow = true
+                end
+            end
+        end
+    end
+end
+
+local function updatePlayer(dt)
+    shadowTimer += dt
+    if shadowTimer >= 1 then
+        shadowTimer = 0
+        fixShadows()
+    end
+
+    local character = Players.LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local cam = workspace.CurrentCamera
+    if not (CONFIG.PlayerLight and root and cam) then
+        removeLights()
+        return
+    end
+    if not fill or fill.Parent ~= root then
+        removeLights()
+        fill = makeLight(root, "AdvShaders_Fill", 9)
+        rim = makeLight(root, "AdvShaders_Rim", 8)
+    end
+
+    -- fill sits on the camera side, rim sits behind you to outline the edges
+    local toCam = cam.CFrame.Position - root.Position
+    toCam = Vector3.new(toCam.X, 0, toCam.Z)
+    toCam = toCam.Magnitude > 0.1 and toCam.Unit or -root.CFrame.LookVector
+    local side = toCam:Cross(Vector3.yAxis)
+    fill.WorldPosition = root.Position + toCam * 4 + side * 2 + Vector3.new(0, 2, 0)
+    rim.WorldPosition = root.Position - toCam * 3 - side * 2 + Vector3.new(0, 3, 0)
+
+    -- warm sunlight by day and evening, cool moonlight at night
+    local height = Lighting:GetSunDirection().Y
+    local darkness = math.clamp(-height / 0.25, 0, 1)
+    local golden = math.clamp(1 - math.abs(height) / 0.4, 0, 1)
+    local sun = Color3.fromRGB(255, 244, 230):Lerp(Color3.fromRGB(255, 165, 95), golden)
+    local key = sun:Lerp(Color3.fromRGB(150, 180, 255), darkness)
+
+    local f, r = fill:FindFirstChildOfClass("PointLight"), rim:FindFirstChildOfClass("PointLight")
+    f.Color = key:Lerp(Color3.new(1, 1, 1), 0.4)
+    f.Brightness = lerp(0.25, 0.5, darkness)
+    r.Color = key
+    r.Brightness = 0.6 + 0.6 * golden
+end
+
 local function enable()
     if enabled then return end
     enabled = true
@@ -395,6 +473,9 @@ end
 local function disable()
     if not enabled then return end
     enabled = false
+    removeLights()
+    for part in pairs(shadowParts) do part.CastShadow = false end
+    table.clear(shadowParts)
     for _, e in ipairs({ cc, bloom, rays, dof, atmo }) do e:Destroy() end
     for e in pairs(stashed) do
         pcall(function() e.Parent = Lighting end)
@@ -445,6 +526,7 @@ RunService:BindToRenderStep("AdvShaders", Enum.RenderPriority.Last.Value + 1, fu
     guard()
     apply(true) -- set() only writes values that differ
     updateFocus()
+    updatePlayer(dt)
 end)
 
 getgenv().AdvShadersStop = function()
